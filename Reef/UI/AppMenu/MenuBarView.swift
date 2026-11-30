@@ -10,6 +10,7 @@ import SwiftUI
 struct MenuBarView: View {
     @EnvironmentObject var profileManager: ProfileManager
     @EnvironmentObject var sparkleConnector: SparkleConnector
+    @ObservedObject private var secureInput = SecureInputWatch.shared
     private var profiles: [Profile] { profileManager.profiles }
     
     @Environment(\.openSettings) private var openSettings
@@ -105,6 +106,12 @@ struct MenuBarView: View {
     }
     
     var body: some View {
+        if let stuck = secureInput.stuck {
+            Text("⚠︎ Shortcuts blocked: \(stuck.name) has Secure Input on")
+            Button("Quit \(stuck.name)") { secureInput.quitHolder() }
+            Divider()
+        }
+
         Text("Applications")
         
         // Bindings - use current profile's numberOrder or fall back to default

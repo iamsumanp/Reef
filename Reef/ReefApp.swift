@@ -67,6 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         NSApp.setActivationPolicy(.accessory)
         LastUsedWindows.start()
+        SecureInputWatch.shared.start()
 
         // Window previews in the switcher need Screen Recording; ask once.
         WindowThumbnailer.requestPermissionOnFirstLaunchIfNeeded()

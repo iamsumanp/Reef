@@ -427,6 +427,12 @@ enum WindowDetailsDebug {
             }
             return
         }
+        if command.hasPrefix("secureinput ") {
+            let pid = pid_t(command.dropFirst(12)) ?? 0
+            SecureInputWatch.pretendHolder = pid > 0 ? pid : nil
+            ActivityLog.log("pretending pid \(pid) holds Secure Input")
+            return
+        }
         if command.hasPrefix("pointer ") {
             // pointer <fx> <fy> [click]: glide the pointer to that fraction of the open
             // switcher panel (0-1, from its top left), optionally click, then put it back.

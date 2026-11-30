@@ -10,6 +10,7 @@ import SwiftUI
 
 struct MenuBarLabel: View {
     @ObservedObject var profileManager: ProfileManager
+    @ObservedObject private var secureInput = SecureInputWatch.shared
     @AppStorage("showActiveProfileInMenuBar") private var showActiveProfileInMenuBar = false
 
     static func labelText(for profile: Profile?) -> String {
@@ -23,8 +24,14 @@ struct MenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image("menu_placeholder")
-                .renderingMode(.template)
+            // While shortcuts can't arrive, the icon itself turns into a warning (a menu bar
+            // label draws only one image); the menu says why.
+            if secureInput.stuck != nil {
+                Image(systemName: "exclamationmark.triangle.fill")
+            } else {
+                Image("menu_placeholder")
+                    .renderingMode(.template)
+            }
             if showActiveProfileInMenuBar, !text.isEmpty {
                 Text(text)
             }

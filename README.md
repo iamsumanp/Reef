@@ -143,6 +143,11 @@ Feel free to submit pull requests, though we can't guarantee that we'll get to t
   forward, and macOS lets no other app do it. Reef switches to the window's space and hides the
   apps covering it (as Hide Others would) so it's in view; they come back when you switch to
   them. After the first try Reef stops waiting a full second on that app.
+- **Says when shortcuts are blocked.** macOS "Secure Input" hides every keystroke from other
+  apps; it's meant for password fields, but an app can leave it on (a hidden headless Chrome left
+  behind by a script did). When an app in the background holds it for more than 10 seconds, Reef's
+  menu bar icon turns into a warning, one notification names the app, and the menu offers to quit
+  it. Typing a password in the app in front doesn't trigger it.
 - **Reliable after long idle.** Letting go of the modifier before a slow app answered used to
   leave the panel waiting; Reef now switches right away. An app that doesn't answer is given up
   on after 1 second and its windows come from the window server instead, and Reef opts out of
