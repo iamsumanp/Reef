@@ -74,6 +74,11 @@ enum Spaces {
                 guard includingOnScreen else { continue }
                 placement = .thisDesktop
             } else if spaces.isEmpty {
+                // In no space at all: minimized, or a window the app closed but the window
+                // server still remembers (Chrome keeps those). Accessibility lists minimized
+                // windows itself, so when the app answered, this one is a leftover; going to
+                // it does nothing.
+                guard includingOnScreen else { continue }
                 placement = .minimized
             } else if !spaces.isDisjoint(with: fullScreen) {
                 placement = .fullScreen
