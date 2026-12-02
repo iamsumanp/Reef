@@ -309,6 +309,7 @@ final class ShortcutController {
             NSSound.beep()
             return
         }
+        ActiveLayout.shared.clear()
         
         // If panel is already visible (or about to be), cycle if same app; otherwise switch to the newly requested app.
         if cycleController.isActive {

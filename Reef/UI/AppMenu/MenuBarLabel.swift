@@ -12,6 +12,7 @@ struct MenuBarLabel: View {
     @ObservedObject var profileManager: ProfileManager
     @ObservedObject private var secureInput = SecureInputWatch.shared
     @ObservedObject private var frontApp = FrontAppWatch.shared
+    @ObservedObject private var activeLayout = ActiveLayout.shared
     @AppStorage("showActiveProfileInMenuBar") private var showActiveProfileInMenuBar = false
     @AppStorage("showNumbersInMenuBar") private var showNumbersInMenuBar = false
     @AppStorage("menuBarNumbersStyle") private var menuBarNumbersStyle = "numbers"
@@ -47,7 +48,12 @@ struct MenuBarLabel: View {
             let letter = frontApp.bundleIdentifier.flatMap { id in
                 letters.first { profile?.layout(forKey: $0)?.slots.contains { $0.bundleIdentifier == id } == true }
             }
-            count = MenuBarNumbers.Count(current: slots.current.map(String.init) ?? letter?.uppercased(),
+            // The layout you last opened wins while you're in one of its windows: Finder can
+            // be 4 on its own and part of S, and after ⌥S it should say S.
+            let opened = activeLayout.key.flatMap { key in
+                frontApp.bundleIdentifier.map(activeLayout.apps.contains) == true ? key.uppercased() : nil
+            }
+            count = MenuBarNumbers.Count(current: opened ?? slots.current.map(String.init) ?? letter?.uppercased(),
                                          total: slots.numbers.count + letters.count)
         }
 

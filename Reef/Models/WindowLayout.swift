@@ -53,6 +53,27 @@ struct WindowLayout: Codable, Equatable {
     }
 }
 
+/// The layout last opened with its key, so the menu bar can name it ("S | 5") while you
+/// work in its windows, even in an app that also has a number of its own.
+@MainActor
+final class ActiveLayout: ObservableObject {
+    static let shared = ActiveLayout()
+    @Published private(set) var key: String?
+    @Published private(set) var apps: Set<String> = []
+
+    func set(_ key: String, _ layout: WindowLayout) {
+        self.key = key
+        apps = Set(layout.slots.map(\.bundleIdentifier))
+    }
+
+    /// Opening a single app by its number leaves the layout.
+    func clear() {
+        guard key != nil else { return }
+        key = nil
+        apps = []
+    }
+}
+
 @MainActor
 enum WindowLayouts {
     // MARK: - Saving
@@ -116,6 +137,7 @@ enum WindowLayouts {
     static func apply(_ layout: WindowLayout, key: String) {
         guard !restoring else { return }
         restoring = true
+        ActiveLayout.shared.set(key, layout)
         Task { @MainActor in
             defer { restoring = false }
             await restore(layout, number: key.uppercased())
