@@ -15,6 +15,9 @@ struct Profile: Codable, Identifiable, Equatable {
     var profileNumber: Int?
     var numberOrder: String?
     var bindings: Bindings
+    /// Numbers that hold a window layout instead of one app, keyed "0"…"9". A number has
+    /// either an app or a layout, never both.
+    var layouts: [String: WindowLayout]?
 
     init(
         id: UUID = UUID(),
@@ -53,6 +56,27 @@ extension Profile {
         }
 
         bindings[slot] = bundleIdentifier
+        layouts?[String(slot)] = nil
+    }
+
+    func layout(for slot: Int) -> WindowLayout? {
+        layouts?[String(slot)]
+    }
+
+    mutating func setLayout(_ layout: WindowLayout?, slot: Int) {
+        guard (0...9).contains(slot) else { return }
+        if layout != nil {
+            bindings = Profile.normalizedBindings(bindings)
+            bindings[slot] = nil
+        }
+        var all = layouts ?? [:]
+        all[String(slot)] = layout
+        layouts = all.isEmpty ? nil : all
+    }
+
+    /// Numbers holding a layout.
+    var layoutSlots: [Int] {
+        (layouts ?? [:]).keys.compactMap(Int.init).sorted()
     }
 
     mutating func unbind(slot: Int) {

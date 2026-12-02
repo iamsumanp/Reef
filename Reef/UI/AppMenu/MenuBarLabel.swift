@@ -27,16 +27,22 @@ struct MenuBarLabel: View {
     }
 
     private var numbersImage: NSImage {
-        let bindings = profileManager.currentProfile?.bindings ?? []
-        let slots = MenuBarNumbers.slots(bindings: bindings, front: frontApp.bundleIdentifier)
+        let profile = profileManager.currentProfile
+        let bindings = profile?.bindings ?? []
+        var layouts: [Int: [String]] = [:]
+        for number in profile?.layoutSlots ?? [] {
+            layouts[number] = profile?.layout(for: number)?.slots.map(\.bundleIdentifier)
+        }
+        let slots = MenuBarNumbers.slots(bindings: bindings, layouts: layouts, front: frontApp.bundleIdentifier)
 
-        // Compact: only the front app's item, then "| how many are bound" — it never grows.
-        // An app without a number shows "–".
+        // Compact: the front app's icon (in the icon styles), then "2 | 4": its number and
+        // how many apps are bound. An app without a number shows "* | 4".
         var numbers = slots.numbers
-        var suffix: String?
+        var count: MenuBarNumbers.Count?
         if menuBarNumbersCompact {
-            numbers = slots.current.map { [$0] } ?? []
-            suffix = (slots.current == nil ? "– " : "") + "| \(slots.numbers.count)"
+            let showsIcon = menuBarNumbersStyle != "numbers"
+            numbers = showsIcon ? (slots.current.map { [$0] } ?? []) : []
+            count = MenuBarNumbers.Count(current: slots.current, total: slots.numbers.count)
         }
 
         switch menuBarNumbersStyle {
@@ -45,16 +51,17 @@ struct MenuBarLabel: View {
                 bindings: bindings,
                 numbers: numbers,
                 current: slots.current,
-                withNumbers: menuBarNumbersStyle == "both",
+                withNumbers: menuBarNumbersStyle == "both" && !menuBarNumbersCompact,
                 mono: menuBarNumbersStyle == "mono",
-                suffix: suffix
+                layoutPanes: layouts.mapValues(\.count),
+                count: count
             )
         default:
             return MenuBarNumbers.image(
                 glyph: NSImage(named: "menu_placeholder"),
                 numbers: numbers,
                 current: slots.current,
-                suffix: suffix
+                count: count
             )
         }
     }

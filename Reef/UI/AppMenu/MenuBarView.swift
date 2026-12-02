@@ -130,9 +130,16 @@ struct MenuBarView: View {
                         binding.focus()
                     }
                 }
+            } else if let layout = profileManager.layout(for: number, in: currentProfile) {
+                if modifierManager.activateEnabled {
+                    Button("▦ \(layout.name)") { WindowLayouts.apply(layout, number: number) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: modifierManager.activateEventModifiers)
+                } else {
+                    Button("▦ \(layout.name)") { WindowLayouts.apply(layout, number: number) }
+                }
             }
         }
-        
+
         Divider()
         
         Text("Profiles")

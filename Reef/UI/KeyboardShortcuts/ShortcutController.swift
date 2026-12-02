@@ -37,6 +37,14 @@ extension KeyboardShortcuts.Name {
     /// Switcher for apps without a number: the activate modifiers + `.
     static let activateOtherApps = Self("activateOtherApps")
 
+    /// Save the windows sharing the screen to a number: the activate modifiers + ⇧.
+    static let saveLayoutShortcuts: [KeyboardShortcuts.Name] = (0...9).map { number in
+        Self("saveLayout\(number)")
+    }
+    static let saveLayoutKeypadShortcuts: [KeyboardShortcuts.Name] = (0...9).map { number in
+        Self("saveLayoutKeypad\(number)")
+    }
+
     // Numeric-keypad counterparts registered alongside the main-row shortcuts.
     static let bindKeypadShortcuts: [KeyboardShortcuts.Name] = (0...9).map { number in
         Self("bindKeypad\(number)")
@@ -98,6 +106,12 @@ final class ShortcutController {
                 }
             }
 
+            for name in [KeyboardShortcuts.Name.saveLayoutShortcuts[number], .saveLayoutKeypadShortcuts[number]] {
+                KeyboardShortcuts.onKeyUp(for: name) {
+                    self.handleSaveLayout(number: number)
+                }
+            }
+
             for name in [KeyboardShortcuts.Name.profileShortcuts[number], .profileKeypadShortcuts[number]] {
                 KeyboardShortcuts.onKeyDown(for: name) {
                     self.handleProfile(number: number)
@@ -153,6 +167,24 @@ final class ShortcutController {
         print("Bound \(application.title) to \(number)")
     }
     
+    /// ⌥⇧ + number: saves the windows sharing the screen you're on as a layout on that
+    /// number (replacing the app or layout there). ⌥ + number then puts them back.
+    private func handleSaveLayout(number: Int) {
+        ActivityLog.log("save layout \(number) pressed")
+        guard let layout = WindowLayouts.capture() else {
+            NSSound.beep()
+            return
+        }
+        let replaced = profileManager.application(for: number)?.title
+            ?? profileManager.layout(for: number)?.name
+        profileManager.setLayout(layout, slot: number)
+        NSSound(named: "Tink")?.play()
+        BindToast.show(appTitle: layout.name, bundleIdentifier: layout.slots[0].bundleIdentifier,
+                       number: number, keys: activateKeys,
+                       kind: .bound(replaced: replaced, movedFrom: nil))
+        ActivityLog.log("saved layout to \(number): \(layout.name)")
+    }
+
     /// "⌥" — the keys you hold to jump to a number, for the bind note.
     private var activateKeys: String {
         AppDelegate.modifierManager?.activateModifierSymbols ?? "⌥"
@@ -163,6 +195,13 @@ final class ShortcutController {
         // In the other-apps switcher, a free number gives the selected app that number.
         if cycleController.panel.isVisible, cycleController.isShowingOtherApps,
            cycleController.bindSelectedApp(to: number, replacing: false) {
+            return
+        }
+
+        // A number holding a layout puts its windows back in place instead.
+        if let layout = profileManager.layout(for: number) {
+            cycleController.dismiss()
+            WindowLayouts.apply(layout, number: number)
             return
         }
 

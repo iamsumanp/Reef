@@ -117,6 +117,16 @@ final class ProfileManager: ObservableObject {
         }
     }
 
+    func layout(for slot: Int, in profile: Profile? = nil) -> WindowLayout? {
+        (profile ?? currentProfile)?.layout(for: slot)
+    }
+
+    /// Saves a layout to a number (replacing the app or layout there); nil removes it.
+    func setLayout(_ layout: WindowLayout?, slot: Int, in profile: Profile? = nil) {
+        guard let id = (profile ?? currentProfile)?.id else { return }
+        updateProfile(id: id) { $0.setLayout(layout, slot: slot) }
+    }
+
     func bundleIdentifier(for slot: Int, in profile: Profile? = nil) -> String? {
         guard let target = profile ?? currentProfile else { return nil }
         return target.bundleIdentifier(for: slot)

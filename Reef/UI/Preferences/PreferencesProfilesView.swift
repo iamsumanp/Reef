@@ -220,6 +220,16 @@ struct ProfileDetailView: View {
                                 profileManager.unbind(slot: number, in: profile)
                             }
                             .buttonStyle(.borderless)
+                        } else if let layout = profileManager.layout(for: number, in: profile) {
+                            Text("▦ \(layout.name)")
+                                .foregroundStyle(.secondary)
+
+                            Spacer()
+
+                            Button("Remove") {
+                                profileManager.setLayout(nil, slot: number, in: profile)
+                            }
+                            .buttonStyle(.borderless)
                         } else {
                             Text("Not set")
                                 .foregroundStyle(.tertiary)

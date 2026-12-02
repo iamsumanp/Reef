@@ -199,6 +199,55 @@ enum Spaces {
         return nil
     }
 
+    /// `accessibilityElement` from any thread, through the queue that owns its cache.
+    static func accessibilityElementSync(windowID: CGWindowID, pid: pid_t) -> AXUIElement? {
+        axQueue.sync { accessibilityElement(windowID: windowID, pid: pid) }
+    }
+
+    /// The window is in the space shown on `screen` right now. A window in no space at all
+    /// (minimized, or just coming back) counts as yes, so nothing tries to move it.
+    static func isOnVisibleSpace(windowID: CGWindowID, of screen: NSScreen) -> Bool {
+        let connection = CGSMainConnectionID()
+        let spaces = Set(spacesFor(window: windowID, connection: connection))
+        guard !spaces.isEmpty else { return true }
+        let displays = managedDisplaySpaces(connection)
+        let uuid = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)
+            .flatMap { CGDisplayCreateUUIDFromDisplayID($0.uint32Value)?.takeRetainedValue() }
+            .map { CFUUIDCreateString(nil, $0) as String }
+        // With "Displays have separate Spaces" off there is one entry, named "Main".
+        let display = displays.first { ($0["Display Identifier"] as? String) == uuid } ?? (displays.count == 1 ? displays.first : nil)
+        guard let current = (display?["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int else {
+            return !spaces.isDisjoint(with: visibleSpaces(connection))
+        }
+        return spaces.contains(current)
+    }
+
+    /// The display dictionary (from the window server's space list) for `screen`.
+    private static func displaySpaces(of screen: NSScreen, _ connection: Int32) -> [String: Any]? {
+        let displays = managedDisplaySpaces(connection)
+        let uuid = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)
+            .flatMap { CGDisplayCreateUUIDFromDisplayID($0.uint32Value)?.takeRetainedValue() }
+            .map { CFUUIDCreateString(nil, $0) as String }
+        return displays.first { ($0["Display Identifier"] as? String) == uuid } ?? (displays.count == 1 ? displays.first : nil)
+    }
+
+    /// The screen is showing a full-screen app's space rather than a desktop.
+    static func visibleSpaceIsFullScreen(of screen: NSScreen) -> Bool {
+        let connection = CGSMainConnectionID()
+        guard let current = (displaySpaces(of: screen, connection)?["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int
+        else { return false }
+        return fullScreenSpaces(connection).contains(current)
+    }
+
+    /// The window is on one of `screen`'s desktops (not a full-screen space), shown or not.
+    static func isOnDesktop(windowID: CGWindowID, of screen: NSScreen) -> Bool {
+        let connection = CGSMainConnectionID()
+        let spaces = Set(spacesFor(window: windowID, connection: connection))
+        let desktops = ((displaySpaces(of: screen, connection)?["Spaces"] as? [[String: Any]]) ?? [])
+            .filter { ($0["type"] as? Int) == 0 }.compactMap { $0["ManagedSpaceID"] as? Int }
+        return !spaces.isDisjoint(with: desktops)
+    }
+
     /// Raises run here, one at a time, so a slow app never holds up a key press.
     private static let axQueue = DispatchQueue(label: "Reef.raise", qos: .userInteractive)
 

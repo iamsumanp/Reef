@@ -565,6 +565,12 @@ final class CyclePanelController: NSObject {
         }
     }
     
+    /// Closes the switcher (or its pending panel) without switching anywhere.
+    func dismiss() {
+        guard isActive else { return }
+        hideSwitcher()
+    }
+
     private func hideSwitcher() {
         pendingPanel?.cancel()
         pendingPanel = nil

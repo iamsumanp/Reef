@@ -85,6 +85,18 @@ final class ModifierManager: ObservableObject {
         return modifiers
     }
     
+    /// Saving a layout: the activate modifiers plus ⇧ (⌥⇧ + number), or plus ⌘ should
+    /// that collide with the bind or profile shortcut.
+    var layoutModifiers: NSEvent.ModifierFlags {
+        var modifiers = activateModifiers
+        guard !modifiers.isEmpty else { return [] }
+        modifiers.insert(.shift)
+        if modifiers == bindModifiers || modifiers == profileModifiers || modifiers == activateModifiers {
+            modifiers = activateModifiers.union(.command)
+        }
+        return modifiers
+    }
+
     var profileModifiers: NSEvent.ModifierFlags {
         var modifiers: NSEvent.ModifierFlags = []
         if profileControl { modifiers.insert(.control) }
@@ -175,6 +187,9 @@ final class ModifierManager: ObservableObject {
 
             setNumberShortcut(number, enabled: profileIsEnabled, modifiers: profileMods,
                               mainName: .profileShortcuts[number], keypadName: .profileKeypadShortcuts[number])
+
+            setNumberShortcut(number, enabled: activateIsEnabled, modifiers: layoutModifiers,
+                              mainName: .saveLayoutShortcuts[number], keypadName: .saveLayoutKeypadShortcuts[number])
         }
     }
 

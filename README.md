@@ -115,6 +115,15 @@ Feel free to submit pull requests, though we can't guarantee that we'll get to t
   with its screen by name (Mac, iPad for Sidecar, or the monitor's maker, such as BenQ); the one
   you're working on reads "BenQ · here" and stands out, and cards on other screens are dimmed. If a tap would take you to another screen while the app also has a window
   on yours, the switcher opens instead, starting on the window here.
+- **Layouts on a number.** Arrange windows side by side (any number of them, the same app twice
+  is fine), then press <kbd>modifier</kbd> + <kbd>⇧</kbd> + 6 to save them to 6 (or
+  <kbd>modifier</kbd> + <kbd>⌘</kbd> + 6 when ⇧ is already part of the bind shortcut). From then on
+  <kbd>modifier</kbd> + 6 puts them back on the screen you're on: windows in full screen are taken
+  out of it, minimized ones come back from the Dock, ones on another desktop are brought over,
+  and the window that was in front ends up in front. Places are kept as fractions of the screen,
+  so a layout fits any screen. Apps that aren't open are left out (or opened, if Preferences says
+  so). A number holds an app or a layout; saving one replaces the other, so binding an app to the
+  number clears its layout (Preferences → Profiles can remove one too).
 - **Mouse in the switcher.** While it's open, moving the pointer over a card selects it (letting
   go of the modifier then switches there) and clicking a card switches at once. A switcher that
   opens under a resting pointer keeps the keyboard's choice until the pointer actually moves.

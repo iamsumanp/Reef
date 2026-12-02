@@ -68,6 +68,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         LastUsedWindows.start()
         SecureInputWatch.shared.start()
+        // Layouts cover the screen while they rearrange it; have that window ready.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            ScreenCover.prepare()
+            // Icons of every bound app and every app in a layout, before any switch needs one.
+            let profile = AppDelegate.profileManager.currentProfile
+            let ids = (profile?.bindings ?? []).compactMap { $0 }
+                + (profile?.layoutSlots ?? []).flatMap { profile?.layout(for: $0)?.slots.map(\.bundleIdentifier) ?? [] }
+            MenuBarNumbers.prewarmIcons(for: ids)
+        }
 
         // Window previews in the switcher need Screen Recording; ask once.
         WindowThumbnailer.requestPermissionOnFirstLaunchIfNeeded()

@@ -25,6 +25,21 @@ struct PreferencesGeneralView: View {
     @AppStorage(CyclePanelState.closedAppActionKey) private var closedAppAction = CyclePanelState.closedAppAction.rawValue
     @AppStorage(OtherApps.preferenceKey) private var otherAppsSwitcher = true
     
+    /// "Reef icon only" is the bound-apps strip switched off; the rest pick its style.
+    private var menuBarLook: Binding<String> {
+        Binding(
+            get: { showNumbersInMenuBar ? menuBarNumbersStyle : "reef" },
+            set: { look in
+                if look == "reef" {
+                    showNumbersInMenuBar = false
+                } else {
+                    menuBarNumbersStyle = look
+                    showNumbersInMenuBar = true
+                }
+            }
+        )
+    }
+
     @State private var hasAccessibilityPermission = AXIsProcessTrusted()
     @State private var hasScreenRecordingPermission = WindowThumbnailer.hasPermission
 
@@ -108,18 +123,18 @@ struct PreferencesGeneralView: View {
             Section {
 //                Toggle("Hide menubar icon", isOn: $hideMenubarIcon)
                 Toggle("Show active profile in menu bar", isOn: $showActiveProfileInMenuBar)
-                Toggle("Show bound apps in menu bar", isOn: $showNumbersInMenuBar)
+                Picker("Menu bar shows:", selection: menuBarLook) {
+                    Text("Reef icon only").tag("reef")
+                    Text("Numbers").tag("numbers")
+                    Text("App icons").tag("icons")
+                    Text("Mono icons").tag("mono")
+                    Text("Icons + numbers").tag("both")
+                }
+                .pickerStyle(.menu)
                 if showNumbersInMenuBar {
-                    Picker("Show them as:", selection: $menuBarNumbersStyle) {
-                        Text("Numbers").tag("numbers")
-                        Text("App icons").tag("icons")
-                        Text("Mono icons").tag("mono")
-                        Text("Icons + numbers").tag("both")
-                    }
-                    .pickerStyle(.menu)
                     Picker("Show:", selection: $menuBarNumbersCompact) {
                         Text("All bound apps").tag(false)
-                        Text("Only the current app  (2 | 5)").tag(true)
+                        Text("Only the current app  (2 | 4)").tag(true)
                     }
                     .pickerStyle(.menu)
                 }

@@ -427,6 +427,33 @@ enum WindowDetailsDebug {
             }
             return
         }
+        if command.hasPrefix("savelayout ") {
+            // savelayout <n>: what the menu's "Save this screen's layout to ▸ n" does.
+            guard let number = Int(command.dropFirst(11)), let manager = AppDelegate.profileManager else { return }
+            if let layout = WindowLayouts.capture() {
+                manager.setLayout(layout, slot: number)
+                ActivityLog.log("saved layout to \(number): \(layout.name) \(layout.slots.map { "\($0.bundleIdentifier) \(Int($0.x * 100)),\(Int($0.y * 100)) \(Int($0.width * 100))x\(Int($0.height * 100))%" })")
+            } else {
+                ActivityLog.log("savelayout: nothing on screen")
+            }
+            return
+        }
+        if command.hasPrefix("fullscreen ") || command.hasPrefix("minimize ") {
+            // fullscreen|minimize <bundle id>: do that to the app's front window.
+            let parts = command.split(separator: " ")
+            guard parts.count == 2, let app = Application(bundleIdentifier: String(parts[1])),
+                  let window = app.getWindows().first(where: { !$0.isOffscreen }) else { return }
+            let attribute = parts[0] == "fullscreen" ? "AXFullScreen" : kAXMinimizedAttribute
+            let result = AXUIElementSetAttributeValue(window.element, attribute as CFString, kCFBooleanTrue)
+            ActivityLog.log("\(parts[0]) \(app.title) [\(window.id)] → \(result.rawValue)")
+            return
+        }
+        if command.hasPrefix("removelayout ") {
+            guard let number = Int(command.dropFirst(13)) else { return }
+            AppDelegate.profileManager?.setLayout(nil, slot: number)
+            ActivityLog.log("removed layout \(number)")
+            return
+        }
         if command.hasPrefix("secureinput ") {
             let pid = pid_t(command.dropFirst(12)) ?? 0
             SecureInputWatch.pretendHolder = pid > 0 ? pid : nil
@@ -470,11 +497,18 @@ enum WindowDetailsDebug {
             return
         }
         if command.hasPrefix("keys ") {
-            // keys <key code> <hold ms> [presses]: real ⌥ + key events, ⌥ let go after the hold,
-            // logging whether the panel appeared. Tests tap vs hold.
-            let parts = command.split(separator: " ")
+            // keys <key code> <hold ms> [presses] [shift]: real ⌥ (+ ⇧) + key events, let go
+            // after the hold, logging whether the panel appeared. Tests tap vs hold.
+            var parts = command.split(separator: " ")
+            // A trailing "shift" or "cmd" holds that key with ⌥ too.
+            let extra = parts.last == "shift" ? "shift" : parts.last == "cmd" ? "cmd" : nil
+            if extra != nil { parts.removeLast() }
+            let shift = extra != nil
+            let extraKey: CGKeyCode = extra == "cmd" ? 55 : 56
+            let extraFlag: CGEventFlags = extra == "cmd" ? .maskCommand : .maskShift
             guard parts.count >= 3, let code = CGKeyCode(parts[1]), let hold = Double(parts[2]) else { return }
             let presses = parts.count > 3 ? Int(parts[3]) ?? 1 : 1
+            let held: CGEventFlags = shift ? [.maskAlternate, extraFlag] : .maskAlternate
             let source = CGEventSource(stateID: .hidSystemState)
             func post(_ key: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
                 let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
@@ -482,11 +516,12 @@ enum WindowDetailsDebug {
                 event?.post(tap: .cghidEventTap)
             }
             post(58, true, .maskAlternate)
+            if shift { post(extraKey, true, held) }
             for press in 0..<presses {
                 // Further presses come as a quick double tap would, 80 ms apart.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.08 * Double(press)) {
-                    post(code, true, .maskAlternate)
-                    post(code, false, .maskAlternate)
+                    post(code, true, held)
+                    post(code, false, held)
                 }
             }
             let started = CFAbsoluteTimeGetCurrent()
@@ -496,6 +531,7 @@ enum WindowDetailsDebug {
                 if CFAbsoluteTimeGetCurrent() - started < hold / 1000 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: check)
                 } else {
+                    if shift { post(extraKey, false, .maskAlternate) }
                     post(58, false, [])
                     ActivityLog.log("keys \(code) held \(Int(hold)) ms → panel seen: \(sawPanel)")
                 }
