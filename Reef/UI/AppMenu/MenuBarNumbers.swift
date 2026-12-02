@@ -9,6 +9,7 @@
 
 import AppKit
 import Combine
+import CoreImage
 
 /// Publishes the bundle id of the frontmost app, whichever way it got there
 /// (Reef, ⌘-Tab, a click, the Dock).
@@ -50,28 +51,52 @@ enum MenuBarNumbers {
 
     private static var iconCache: [String: NSImage] = [:]
 
-    private static func icon(for bundleIdentifier: String) -> NSImage? {
-        if let cached = iconCache[bundleIdentifier] { return cached }
+    private static func icon(for bundleIdentifier: String, mono: Bool) -> NSImage? {
+        let key = mono ? "mono:" + bundleIdentifier : bundleIdentifier
+        if let cached = iconCache[key] { return cached }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
         else { return nil }
-        let icon = NSWorkspace.shared.icon(forFile: url.path)
-        iconCache[bundleIdentifier] = icon
+        var icon = NSWorkspace.shared.icon(forFile: url.path)
+        if mono, let gray = grayscale(icon) { icon = gray }
+        iconCache[key] = icon
         return icon
+    }
+
+    /// The icon with its colour taken out (and a touch more contrast), so the strip
+    /// sits quietly in the menu bar like the system's own items.
+    private static func grayscale(_ icon: NSImage) -> NSImage? {
+        guard let tiff = icon.tiffRepresentation, let input = CIImage(data: tiff),
+              let filter = CIFilter(name: "CIColorControls") else { return nil }
+        filter.setValue(input, forKey: kCIInputImageKey)
+        filter.setValue(0, forKey: kCIInputSaturationKey)
+        filter.setValue(1.15, forKey: kCIInputContrastKey)
+        guard let output = filter.outputImage,
+              let cg = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return NSImage(cgImage: cg, size: icon.size)
+    }
+
+    /// Text after the strip in compact mode, e.g. "| 5".
+    private static func suffixString(_ suffix: String, font: NSFont, color: NSColor) -> NSAttributedString {
+        NSAttributedString(string: suffix, attributes: [.font: font, .foregroundColor: color])
     }
 
     /// The same strip drawn with each bound app's icon instead of its number. Colour
     /// icons can't be a template image, so the front app gets a soft grey box behind
     /// it (readable on light and dark menu bars) and the others are dimmed a little.
     static func iconImage(bindings: [String?], numbers: [Int], current: Int?,
-                          withNumbers: Bool = false) -> NSImage {
+                          withNumbers: Bool = false, mono: Bool = false,
+                          suffix: String? = nil) -> NSImage {
         let normalized = Profile.normalizedBindings(bindings)
         let height: CGFloat = 20
         let side: CGFloat = 17
         let digitWidth: CGFloat = withNumbers ? 9 : 0
         let box: CGFloat = 20 + digitWidth
         let gap: CGFloat = 2
-        let width = max(1, CGFloat(numbers.count) * box + CGFloat(max(0, numbers.count - 1)) * gap)
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        let suffixFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        let suffixWidth = suffix.map { ceil(suffixString($0, font: suffixFont, color: .black).size().width) + 4 } ?? 0
+        let width = max(1, CGFloat(numbers.count) * box + CGFloat(max(0, numbers.count - 1)) * gap
+                        + suffixWidth)
         // The digit has to read on any menu bar; take the menu bar's own text colour.
         let digitColor: NSColor = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? .white : .black
@@ -84,7 +109,7 @@ enum MenuBarNumbers {
                     NSColor(white: 0.5, alpha: 0.45).setFill()
                     NSBezierPath(roundedRect: cell, xRadius: 5, yRadius: 5).fill()
                 }
-                if let id = normalized[number], let icon = icon(for: id) {
+                if let id = normalized[number], let icon = icon(for: id, mono: mono) {
                     let rect = NSRect(x: cell.minX + (20 - side) / 2, y: cell.midY - side / 2,
                                       width: side, height: side)
                     icon.draw(in: rect, from: .zero, operation: .sourceOver,
@@ -101,6 +126,11 @@ enum MenuBarNumbers {
                 }
                 x += box + gap
             }
+            if let suffix {
+                let text = suffixString(suffix, font: suffixFont, color: digitColor.withAlphaComponent(0.75))
+                let size = text.size()
+                text.draw(at: NSPoint(x: width - suffixWidth + 2, y: (height - size.height) / 2))
+            }
             return true
         }
         image.isTemplate = false
@@ -111,16 +141,17 @@ enum MenuBarNumbers {
     /// label only draws a single image, so both go into it. Template rendering keeps
     /// it right on light and dark menu bars; the current number is a filled box with
     /// the digit knocked out.
-    static func image(glyph: NSImage?, numbers: [Int], current: Int?) -> NSImage {
+    static func image(glyph: NSImage?, numbers: [Int], current: Int?, suffix: String? = nil) -> NSImage {
         let height: CGFloat = 18
         let box: CGFloat = 16
         let gap: CGFloat = 3
         let glyphWidth: CGFloat = glyph == nil ? 0 : 18
-        let afterGlyph: CGFloat = (glyph == nil || numbers.isEmpty) ? 0 : 6
-        let width = max(1, glyphWidth + afterGlyph
-            + CGFloat(numbers.count) * box + CGFloat(max(0, numbers.count - 1)) * gap)
-
+        let afterGlyph: CGFloat = (glyph == nil || (numbers.isEmpty && suffix == nil)) ? 0 : 6
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        let suffixFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        let suffixWidth = suffix.map { ceil(suffixString($0, font: suffixFont, color: .black).size().width) + 4 } ?? 0
+        let width = max(1, glyphWidth + afterGlyph
+            + CGFloat(numbers.count) * box + CGFloat(max(0, numbers.count - 1)) * gap + suffixWidth)
 
         let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
             if let glyph {
@@ -150,6 +181,12 @@ enum MenuBarNumbers {
                     digit.draw(at: digitPoint)
                 }
                 x += box + gap
+            }
+            if let suffix {
+                // Template images only use alpha: a lighter alpha reads as secondary text.
+                let text = suffixString(suffix, font: suffixFont, color: NSColor.black.withAlphaComponent(0.6))
+                let size = text.size()
+                text.draw(at: NSPoint(x: width - suffixWidth + 2, y: (height - size.height) / 2))
             }
             return true
         }

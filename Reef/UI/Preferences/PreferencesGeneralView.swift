@@ -15,6 +15,7 @@ struct PreferencesGeneralView: View {
     @AppStorage("showActiveProfileInMenuBar") private var showActiveProfileInMenuBar = false
     @AppStorage("showNumbersInMenuBar") private var showNumbersInMenuBar = false
     @AppStorage("menuBarNumbersStyle") private var menuBarNumbersStyle = "numbers"
+    @AppStorage("menuBarNumbersCompact") private var menuBarNumbersCompact = false
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("defaultNumberOrder") private var defaultNumberOrder = "rightHanded"
     @AppStorage("instantSwitch") private var instantSwitch = "never"
@@ -112,9 +113,15 @@ struct PreferencesGeneralView: View {
                     Picker("Show them as:", selection: $menuBarNumbersStyle) {
                         Text("Numbers").tag("numbers")
                         Text("App icons").tag("icons")
+                        Text("Mono icons").tag("mono")
                         Text("Icons + numbers").tag("both")
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
+                    Picker("Show:", selection: $menuBarNumbersCompact) {
+                        Text("All bound apps").tag(false)
+                        Text("Only the current app  (2 | 5)").tag(true)
+                    }
+                    .pickerStyle(.menu)
                 }
                 Toggle("Show window previews in switcher", isOn: $showWindowPreviews)
 
