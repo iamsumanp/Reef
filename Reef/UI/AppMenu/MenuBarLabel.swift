@@ -14,6 +14,7 @@ struct MenuBarLabel: View {
     @ObservedObject private var frontApp = FrontAppWatch.shared
     @AppStorage("showActiveProfileInMenuBar") private var showActiveProfileInMenuBar = false
     @AppStorage("showNumbersInMenuBar") private var showNumbersInMenuBar = false
+    @AppStorage("menuBarNumbersStyle") private var menuBarNumbersStyle = "numbers"
 
     static func labelText(for profile: Profile?) -> String {
         guard let profile else { return "" }
@@ -29,6 +30,14 @@ struct MenuBarLabel: View {
             bindings: profileManager.currentProfile?.bindings ?? [],
             front: frontApp.bundleIdentifier
         )
+        if menuBarNumbersStyle == "icons" || menuBarNumbersStyle == "both" {
+            return MenuBarNumbers.iconImage(
+                bindings: profileManager.currentProfile?.bindings ?? [],
+                numbers: slots.numbers,
+                current: slots.current,
+                withNumbers: menuBarNumbersStyle == "both"
+            )
+        }
         return MenuBarNumbers.image(
             glyph: NSImage(named: "menu_placeholder"),
             numbers: slots.numbers,

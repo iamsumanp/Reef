@@ -48,6 +48,65 @@ enum MenuBarNumbers {
         return (numbers, current)
     }
 
+    private static var iconCache: [String: NSImage] = [:]
+
+    private static func icon(for bundleIdentifier: String) -> NSImage? {
+        if let cached = iconCache[bundleIdentifier] { return cached }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
+        else { return nil }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        iconCache[bundleIdentifier] = icon
+        return icon
+    }
+
+    /// The same strip drawn with each bound app's icon instead of its number. Colour
+    /// icons can't be a template image, so the front app gets a soft grey box behind
+    /// it (readable on light and dark menu bars) and the others are dimmed a little.
+    static func iconImage(bindings: [String?], numbers: [Int], current: Int?,
+                          withNumbers: Bool = false) -> NSImage {
+        let normalized = Profile.normalizedBindings(bindings)
+        let height: CGFloat = 20
+        let side: CGFloat = 17
+        let digitWidth: CGFloat = withNumbers ? 9 : 0
+        let box: CGFloat = 20 + digitWidth
+        let gap: CGFloat = 2
+        let width = max(1, CGFloat(numbers.count) * box + CGFloat(max(0, numbers.count - 1)) * gap)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        // The digit has to read on any menu bar; take the menu bar's own text colour.
+        let digitColor: NSColor = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? .white : .black
+
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
+            var x: CGFloat = 0
+            for number in numbers {
+                let cell = NSRect(x: x, y: (height - box) / 2, width: box, height: box)
+                if number == current {
+                    NSColor(white: 0.5, alpha: 0.45).setFill()
+                    NSBezierPath(roundedRect: cell, xRadius: 5, yRadius: 5).fill()
+                }
+                if let id = normalized[number], let icon = icon(for: id) {
+                    let rect = NSRect(x: cell.minX + (20 - side) / 2, y: cell.midY - side / 2,
+                                      width: side, height: side)
+                    icon.draw(in: rect, from: .zero, operation: .sourceOver,
+                              fraction: number == current || current == nil ? 1 : 0.7)
+                }
+                if withNumbers {
+                    let digit = NSAttributedString(string: "\(number)", attributes: [
+                        .font: font,
+                        .foregroundColor: digitColor.withAlphaComponent(number == current ? 1 : 0.75),
+                    ])
+                    let size = digit.size()
+                    digit.draw(at: NSPoint(x: cell.minX + 20 + (digitWidth - size.width) / 2 - 2,
+                                           y: cell.midY - size.height / 2))
+                }
+                x += box + gap
+            }
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+
     /// One template image holding the Reef glyph and the number strip — a menu bar
     /// label only draws a single image, so both go into it. Template rendering keeps
     /// it right on light and dark menu bars; the current number is a filled box with

@@ -14,6 +14,7 @@ struct PreferencesGeneralView: View {
 //    @AppStorage("hideMenubarIcon") private var hideMenubarIcon = false
     @AppStorage("showActiveProfileInMenuBar") private var showActiveProfileInMenuBar = false
     @AppStorage("showNumbersInMenuBar") private var showNumbersInMenuBar = false
+    @AppStorage("menuBarNumbersStyle") private var menuBarNumbersStyle = "numbers"
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("defaultNumberOrder") private var defaultNumberOrder = "rightHanded"
     @AppStorage("instantSwitch") private var instantSwitch = "never"
@@ -106,7 +107,15 @@ struct PreferencesGeneralView: View {
             Section {
 //                Toggle("Hide menubar icon", isOn: $hideMenubarIcon)
                 Toggle("Show active profile in menu bar", isOn: $showActiveProfileInMenuBar)
-                Toggle("Show bound numbers in menu bar", isOn: $showNumbersInMenuBar)
+                Toggle("Show bound apps in menu bar", isOn: $showNumbersInMenuBar)
+                if showNumbersInMenuBar {
+                    Picker("Show them as:", selection: $menuBarNumbersStyle) {
+                        Text("Numbers").tag("numbers")
+                        Text("App icons").tag("icons")
+                        Text("Icons + numbers").tag("both")
+                    }
+                    .pickerStyle(.segmented)
+                }
                 Toggle("Show window previews in switcher", isOn: $showWindowPreviews)
 
                 if showWindowPreviews {
