@@ -69,6 +69,8 @@ final class ShortcutController {
                 case let number as Int: self?.handleActivate(number: number)
                 case "otherapps" as String: self?.handleOtherApps()
                 case "release" as String: self?.cycleController.activateSelectedWindow()
+                case let bind as String where bind.hasPrefix("bind"):
+                    if let number = Int(bind.dropFirst(4)) { self?.handleBind(number: number) }
                 default: break
                 }
             }
@@ -130,11 +132,32 @@ final class ShortcutController {
             return
         }
 
+        // Pressing the bind shortcut again on the number the app already has removes it.
+        if profileManager.bundleIdentifier(for: number) == bundleIdentifier {
+            profileManager.unbind(slot: number)
+            NSSound(named: "Pop")?.play()
+            BindToast.show(appTitle: application.title, bundleIdentifier: bundleIdentifier,
+                           number: number, keys: activateKeys, kind: .unbound)
+            print("Unbound \(application.title) from \(number)")
+            return
+        }
+
+        let replaced = profileManager.application(for: number)?.title
+        let movedFrom = profileManager.currentProfile?.slot(for: bundleIdentifier)
         profileManager.bind(bundleIdentifier: bundleIdentifier, to: number)
+        NSSound(named: "Tink")?.play()
+        BindToast.show(appTitle: application.title, bundleIdentifier: bundleIdentifier,
+                       number: number, keys: activateKeys,
+                       kind: .bound(replaced: replaced, movedFrom: movedFrom))
 
         print("Bound \(application.title) to \(number)")
     }
     
+    /// "⌥" — the keys you hold to jump to a number, for the bind note.
+    private var activateKeys: String {
+        AppDelegate.modifierManager?.activateModifierSymbols ?? "⌥"
+    }
+
     private func handleActivate(number: Int) {
         ActivityLog.log("key \(number) pressed (panel \(cycleController.panel.isVisible ? "up" : "down"), front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"))")
         // In the other-apps switcher, a free number gives the selected app that number.

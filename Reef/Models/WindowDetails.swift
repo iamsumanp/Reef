@@ -503,6 +503,11 @@ enum WindowDetailsDebug {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: check)
             return
         }
+        if command.hasPrefix("bind ") {
+            // As if the bind shortcut for this number were pressed on the front app.
+            NotificationCenter.default.post(name: .reefDebugPress, object: "bind" + command.dropFirst(5))
+            return
+        }
         if command.hasPrefix("press ") {
             // As if the activate shortcut for this number were pressed (and let go at once).
             NotificationCenter.default.post(name: .reefDebugPress, object: Int(command.dropFirst(6)))
