@@ -7,6 +7,19 @@
 
 import KeyboardShortcuts
 import Cocoa
+import Combine
+
+/// a…z with their keys, for layouts saved under a letter.
+let letterKeys: [(letter: String, key: KeyboardShortcuts.Key)] = [
+    ("a", .a), ("b", .b), ("c", .c), ("d", .d), ("e", .e), ("f", .f), ("g", .g), ("h", .h), ("i", .i),
+    ("j", .j), ("k", .k), ("l", .l), ("m", .m), ("n", .n), ("o", .o), ("p", .p), ("q", .q), ("r", .r),
+    ("s", .s), ("t", .t), ("u", .u), ("v", .v), ("w", .w), ("x", .x), ("y", .y), ("z", .z),
+]
+
+extension Notification.Name {
+    /// The modifier settings changed and the shortcuts were registered again.
+    static let reefShortcutsChanged = Notification.Name("ReefShortcutsChanged")
+}
 
 let numberKeys: [KeyboardShortcuts.Key] = [
     .zero, .one, .two, .three, .four,
@@ -45,6 +58,12 @@ extension KeyboardShortcuts.Name {
         Self("saveLayoutKeypad\(number)")
     }
 
+    /// The save-layout keys + . (⌥⌘.): asks which letter (or number) to save the layout to.
+    static let saveLayoutToKey = Self("saveLayoutToKey")
+
+    /// Activate modifiers + a letter, registered only for letters holding a layout.
+    static let letterLayoutShortcuts: [KeyboardShortcuts.Name] = letterKeys.map { Self("letterLayout_\($0.letter)") }
+
     // Numeric-keypad counterparts registered alongside the main-row shortcuts.
     static let bindKeypadShortcuts: [KeyboardShortcuts.Name] = (0...9).map { number in
         Self("bindKeypad\(number)")
@@ -63,6 +82,8 @@ extension KeyboardShortcuts.Name {
 final class ShortcutController {
     private let cycleController: CyclePanelController
     private let profileManager: ProfileManager
+    private var letterLayoutWatch: AnyCancellable?
+    private var shortcutsChangedObserver: NSObjectProtocol?
     
     init(_ cycleController: CyclePanelController, _ profileManager: ProfileManager) {
         self.cycleController = cycleController
@@ -89,6 +110,25 @@ final class ShortcutController {
     private func setupShortcuts() {
         KeyboardShortcuts.onKeyDown(for: .activateOtherApps) {
             self.handleOtherApps()
+        }
+
+        // On press, not release: the prompt takes the keyboard, and the release of ` can
+        // then go to it instead, leaving the shortcut waiting for a release that never comes.
+        KeyboardShortcuts.onKeyDown(for: .saveLayoutToKey) {
+            self.handleSaveLayoutToKey()
+        }
+        for (index, entry) in letterKeys.enumerated() {
+            KeyboardShortcuts.onKeyDown(for: .letterLayoutShortcuts[index]) {
+                self.handleLetterLayout(entry.letter)
+            }
+        }
+        // ⌥ + a letter only belongs to Reef while that letter holds a layout.
+        letterLayoutWatch = profileManager.$profiles.combineLatest(profileManager.$currentProfileID)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateLetterShortcuts() }
+        shortcutsChangedObserver = NotificationCenter.default.addObserver(
+            forName: .reefShortcutsChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateLetterShortcuts() }
         }
 
         for number in 0...9 {
@@ -175,6 +215,16 @@ final class ShortcutController {
             NSSound.beep()
             return
         }
+        // Pressing it again with the windows still as saved removes the layout, the way
+        // the bind shortcut removes an app's number.
+        if let saved = profileManager.layout(for: number), saved.matches(layout) {
+            profileManager.setLayout(nil, slot: number)
+            NSSound(named: "Pop")?.play()
+            BindToast.show(appTitle: saved.name, bundleIdentifier: saved.slots[0].bundleIdentifier,
+                           number: number, keys: activateKeys, kind: .unbound)
+            ActivityLog.log("removed layout \(number): \(saved.name)")
+            return
+        }
         let replaced = profileManager.application(for: number)?.title
             ?? profileManager.layout(for: number)?.name
         profileManager.setLayout(layout, slot: number)
@@ -183,6 +233,56 @@ final class ShortcutController {
                        number: number, keys: activateKeys,
                        kind: .bound(replaced: replaced, movedFrom: nil))
         ActivityLog.log("saved layout to \(number): \(layout.name)")
+    }
+
+    /// Registers activate modifiers + letter for the letters holding a layout, and
+    /// releases the rest so those keys type as usual.
+    private func updateLetterShortcuts() {
+        let modifiers = AppDelegate.modifierManager?.activateModifiers ?? .option
+        let saved = Set(profileManager.currentProfile?.letterLayoutKeys ?? [])
+        for (index, entry) in letterKeys.enumerated() {
+            let shortcut: KeyboardShortcuts.Shortcut? = saved.contains(entry.letter) && !modifiers.isEmpty
+                ? .init(entry.key, modifiers: modifiers) : nil
+            if KeyboardShortcuts.getShortcut(for: .letterLayoutShortcuts[index]) != shortcut {
+                KeyboardShortcuts.setShortcut(shortcut, for: .letterLayoutShortcuts[index])
+            }
+        }
+    }
+
+    private func handleLetterLayout(_ letter: String) {
+        ActivityLog.log("key \(letter.uppercased()) pressed (layout)")
+        guard let layout = profileManager.layout(forKey: letter) else { return }
+        cycleController.dismiss()
+        WindowLayouts.apply(layout, key: letter)
+    }
+
+    /// The save keys + . (⌥⌘.): records what's on screen now, then asks where to put it. A
+    /// letter or number takes it; the same key again with the windows unchanged removes it.
+    private func handleSaveLayoutToKey() {
+        ActivityLog.log("save layout to a key pressed")
+        guard let layout = WindowLayouts.capture() else {
+            NSSound.beep()
+            return
+        }
+        SaveLayoutPrompt.show(layoutName: layout.name) { [weak self] key in
+            guard let self, let key else { return }
+            let label = key.uppercased()
+            if let saved = self.profileManager.layout(forKey: key), saved.matches(layout) {
+                self.profileManager.setLayout(nil, key: key)
+                NSSound(named: "Pop")?.play()
+                BindToast.show(appTitle: saved.name, bundleIdentifier: saved.slots[0].bundleIdentifier,
+                               key: label, keys: self.activateKeys, kind: .unbound)
+                ActivityLog.log("removed layout \(label): \(saved.name)")
+                return
+            }
+            let replaced = Int(key).flatMap { self.profileManager.application(for: $0)?.title }
+                ?? self.profileManager.layout(forKey: key)?.name
+            self.profileManager.setLayout(layout, key: key)
+            NSSound(named: "Tink")?.play()
+            BindToast.show(appTitle: layout.name, bundleIdentifier: layout.slots[0].bundleIdentifier,
+                           key: label, keys: self.activateKeys, kind: .bound(replaced: replaced, movedFrom: nil))
+            ActivityLog.log("saved layout to \(label): \(layout.name)")
+        }
     }
 
     /// "⌥" — the keys you hold to jump to a number, for the bind note.

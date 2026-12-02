@@ -191,6 +191,13 @@ final class ModifierManager: ObservableObject {
             setNumberShortcut(number, enabled: activateIsEnabled, modifiers: layoutModifiers,
                               mainName: .saveLayoutShortcuts[number], keypadName: .saveLayoutKeypadShortcuts[number])
         }
+
+        // The save keys + . (⌥⌘.): save the screen's layout to a letter you press next. Not `: ⌘ ` belongs to macOS window cycling and the shortcut arrived only now and then.
+        KeyboardShortcuts.setShortcut(
+            activateIsEnabled ? .init(.period, modifiers: layoutModifiers) : nil,
+            for: .saveLayoutToKey
+        )
+        NotificationCenter.default.post(name: .reefShortcutsChanged, object: nil)
     }
 
     /// Registers a number shortcut on both the main-row key and its numeric-keypad

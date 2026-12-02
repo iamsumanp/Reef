@@ -449,9 +449,10 @@ enum WindowDetailsDebug {
             return
         }
         if command.hasPrefix("removelayout ") {
-            guard let number = Int(command.dropFirst(13)) else { return }
-            AppDelegate.profileManager?.setLayout(nil, slot: number)
-            ActivityLog.log("removed layout \(number)")
+            // removelayout <number or letter>
+            let key = String(command.dropFirst(13))
+            AppDelegate.profileManager?.setLayout(nil, key: key)
+            ActivityLog.log("removed layout \(key)")
             return
         }
         if command.hasPrefix("secureinput ") {
@@ -493,6 +494,17 @@ enum WindowDetailsDebug {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                     CGWarpMouseCursorPosition(home)
                 }
+            }
+            return
+        }
+        if command.hasPrefix("type ") {
+            // type <key code>: one plain key press, no modifiers (answers the save prompt).
+            guard let code = CGKeyCode(command.dropFirst(5)) else { return }
+            let source = CGEventSource(stateID: .hidSystemState)
+            for down in [true, false] {
+                let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+                event?.flags = []
+                event?.post(tap: .cghidEventTap)
             }
             return
         }

@@ -117,6 +117,16 @@ final class ProfileManager: ObservableObject {
         }
     }
 
+    func layout(forKey key: String, in profile: Profile? = nil) -> WindowLayout? {
+        (profile ?? currentProfile)?.layout(forKey: key)
+    }
+
+    /// Saves a layout under a letter or number; nil removes it.
+    func setLayout(_ layout: WindowLayout?, key: String, in profile: Profile? = nil) {
+        guard let id = (profile ?? currentProfile)?.id else { return }
+        updateProfile(id: id) { $0.setLayout(layout, key: key) }
+    }
+
     func layout(for slot: Int, in profile: Profile? = nil) -> WindowLayout? {
         (profile ?? currentProfile)?.layout(for: slot)
     }

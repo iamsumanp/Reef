@@ -79,6 +79,23 @@ extension Profile {
         (layouts ?? [:]).keys.compactMap(Int.init).sorted()
     }
 
+    /// A layout under a letter ("s") or a number ("6").
+    func layout(forKey key: String) -> WindowLayout? {
+        layouts?[key.lowercased()]
+    }
+
+    mutating func setLayout(_ layout: WindowLayout?, key: String) {
+        if let slot = Int(key) { return setLayout(layout, slot: slot) }
+        var all = layouts ?? [:]
+        all[key.lowercased()] = layout
+        layouts = all.isEmpty ? nil : all
+    }
+
+    /// Letters holding a layout, a…z.
+    var letterLayoutKeys: [String] {
+        (layouts ?? [:]).keys.filter { Int($0) == nil }.sorted()
+    }
+
     mutating func unbind(slot: Int) {
         guard (0...9).contains(slot) else { return }
         bindings = Profile.normalizedBindings(bindings)

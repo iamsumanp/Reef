@@ -21,10 +21,16 @@ enum BindToast {
 
     static func show(appTitle: String, bundleIdentifier: String, number: Int,
                      keys: String, kind: Kind) {
+        show(appTitle: appTitle, bundleIdentifier: bundleIdentifier, key: "\(number)", keys: keys, kind: kind)
+    }
+
+    /// The same note for a letter key ("S") as well as a number.
+    static func show(appTitle: String, bundleIdentifier: String, key: String,
+                     keys: String, kind: Kind) {
         let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
             .map { NSWorkspace.shared.icon(forFile: $0.path) }
 
-        let view = ToastView(icon: icon, appTitle: appTitle, number: number, keys: keys, kind: kind)
+        let view = ToastView(icon: icon, appTitle: appTitle, number: key, keys: keys, kind: kind)
         let host = NSHostingView(rootView: view)
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize
@@ -76,7 +82,7 @@ enum BindToast {
 private struct ToastView: View {
     let icon: NSImage?
     let appTitle: String
-    let number: Int
+    let number: String
     let keys: String
     let kind: BindToast.Kind
 

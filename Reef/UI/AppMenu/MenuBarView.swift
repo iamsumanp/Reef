@@ -140,6 +140,14 @@ struct MenuBarView: View {
             }
         }
 
+        // Layouts saved under a letter (⌥⌘. then the letter).
+        ForEach(currentProfile?.letterLayoutKeys ?? [], id: \.self) { letter in
+            if let layout = currentProfile?.layout(forKey: letter) {
+                Button("▦ \(layout.name)") { WindowLayouts.apply(layout, key: letter) }
+                    .keyboardShortcut(KeyEquivalent(Character(letter)), modifiers: modifierManager.activateEventModifiers)
+            }
+        }
+
         Divider()
         
         Text("Profiles")

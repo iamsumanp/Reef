@@ -122,8 +122,11 @@ Feel free to submit pull requests, though we can't guarantee that we'll get to t
   out of it, minimized ones come back from the Dock, ones on another desktop are brought over,
   and the window that was in front ends up in front. Places are kept as fractions of the screen,
   so a layout fits any screen. Apps that aren't open are left out (or opened, if Preferences says
-  so). A number holds an app or a layout; saving one replaces the other, so binding an app to the
-  number clears its layout (Preferences → Profiles can remove one too).
+  so). Pressing the save shortcut again while the windows are still as saved removes the
+  layout. A number holds an app or a layout; saving one replaces the other.
+  **On a letter too:** press <kbd>modifier</kbd> + <kbd>⌘</kbd> + <kbd>.</kbd>, then the letter
+  (or a number) when asked; <kbd>modifier</kbd> + that letter puts the layout back. Only letters
+  that hold a layout are taken from apps; the rest type as usual.
 - **Mouse in the switcher.** While it's open, moving the pointer over a card selects it (letting
   go of the modifier then switches there) and clicking a card switches at once. A switcher that
   opens under a resting pointer keeps the keyboard's choice until the pointer actually moves.

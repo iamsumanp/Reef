@@ -42,7 +42,13 @@ struct MenuBarLabel: View {
         if menuBarNumbersCompact {
             let showsIcon = menuBarNumbersStyle != "numbers"
             numbers = showsIcon ? (slots.current.map { [$0] } ?? []) : []
-            count = MenuBarNumbers.Count(current: slots.current, total: slots.numbers.count)
+            // Letter layouts count too, and name the front app when it has no number of its own.
+            let letters = profile?.letterLayoutKeys ?? []
+            let letter = frontApp.bundleIdentifier.flatMap { id in
+                letters.first { profile?.layout(forKey: $0)?.slots.contains { $0.bundleIdentifier == id } == true }
+            }
+            count = MenuBarNumbers.Count(current: slots.current.map(String.init) ?? letter?.uppercased(),
+                                         total: slots.numbers.count + letters.count)
         }
 
         switch menuBarNumbersStyle {

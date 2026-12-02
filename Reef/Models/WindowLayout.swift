@@ -28,6 +28,21 @@ struct WindowLayout: Codable, Equatable {
     /// Front to back, as they were on screen.
     var slots: [Slot]
 
+    /// The same apps in the same places (within 2% of the screen), whatever the order.
+    func matches(_ other: WindowLayout) -> Bool {
+        guard slots.count == other.slots.count else { return false }
+        var remaining = other.slots
+        for slot in slots {
+            guard let index = remaining.firstIndex(where: { candidate in
+                candidate.bundleIdentifier == slot.bundleIdentifier
+                    && abs(candidate.x - slot.x) < 0.02 && abs(candidate.y - slot.y) < 0.02
+                    && abs(candidate.width - slot.width) < 0.02 && abs(candidate.height - slot.height) < 0.02
+            }) else { return false }
+            remaining.remove(at: index)
+        }
+        return true
+    }
+
     /// "Blender + Claude", for the menu and Preferences.
     var name: String {
         slots.map { slot in
@@ -95,11 +110,15 @@ enum WindowLayouts {
 
     /// Puts every window of the layout back in its place on the screen you're on.
     static func apply(_ layout: WindowLayout, number: Int) {
+        apply(layout, key: "\(number)")
+    }
+
+    static func apply(_ layout: WindowLayout, key: String) {
         guard !restoring else { return }
         restoring = true
         Task { @MainActor in
             defer { restoring = false }
-            await restore(layout, number: number)
+            await restore(layout, number: key.uppercased())
         }
     }
 
@@ -111,7 +130,7 @@ enum WindowLayouts {
 
     /// In stages, so slow steps run once for every window together: out of full screen,
     /// onto a desktop, back from the Dock, over from other desktops, then into place.
-    private static func restore(_ layout: WindowLayout, number: Int) async {
+    private static func restore(_ layout: WindowLayout, number: String) async {
         let started = CFAbsoluteTimeGetCurrent()
         guard let screen = currentScreen() else { return }
         let area = quartzRect(screen.visibleFrame)

@@ -244,6 +244,24 @@ struct ProfileDetailView: View {
                     }
                 }
             }
+
+            if !profile.letterLayoutKeys.isEmpty {
+                Section("Layouts on letters") {
+                    ForEach(profile.letterLayoutKeys, id: \.self) { letter in
+                        HStack {
+                            Text("\(letter.uppercased()):")
+                                .frame(width: 30, alignment: .leading)
+                            Text("▦ \(profile.layout(forKey: letter)?.name ?? "")")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Remove") {
+                                profileManager.setLayout(nil, key: letter, in: profile)
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .padding()

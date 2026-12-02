@@ -120,12 +120,14 @@ enum MenuBarNumbers {
     /// bound (lighter). "∗" (the centred asterisk, level with the digits) stands in when
     /// the front app has no number.
     struct Count {
-        let current: Int?
+        /// The front app's key: its number, or the letter of a layout it's in.
+        let current: String?
+        /// Everything set up: numbers and letter layouts.
         let total: Int
     }
 
     private static func countString(_ count: Count, color: NSColor) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: count.current.map(String.init) ?? "\u{2217}", attributes: [
+        let text = NSMutableAttributedString(string: count.current ?? "\u{2217}", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold),
             .foregroundColor: color,
         ])
