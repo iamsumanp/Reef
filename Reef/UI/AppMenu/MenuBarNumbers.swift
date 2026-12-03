@@ -164,8 +164,12 @@ enum MenuBarNumbers {
     static func iconImage(bindings: [String?], numbers: [Int], current: Int?,
                           withNumbers: Bool = false, mono: Bool = false,
                           layoutPanes: [Int: Int] = [:],
+                          frontAppIcon: String? = nil,
                           count: Count? = nil) -> NSImage {
         let normalized = Profile.normalizedBindings(bindings)
+        // Compact mode draws the app you're in, whatever its key is (a number, or a letter
+        // layout that has no app of its own to look up).
+        let numbers = frontAppIcon == nil ? numbers : [-1]
         let height: CGFloat = 20
         let side: CGFloat = 17
         let digitWidth: CGFloat = withNumbers ? 9 : 0
@@ -189,7 +193,8 @@ enum MenuBarNumbers {
                     let size = symbol.size
                     symbol.draw(in: NSRect(x: cell.minX + (20 - size.width) / 2, y: cell.midY - size.height / 2 - 1,
                                            width: size.width, height: size.height))
-                } else if let id = normalized[number], let icon = icon(for: id, mono: mono) {
+                } else if let id = number == -1 ? frontAppIcon : normalized[number],
+                          let icon = icon(for: id, mono: mono) {
                     // A point lower than centre, so the icon lines up with the digits'
                     // baseline-centred text beside it rather than sitting above it.
                     let rect = NSRect(x: cell.minX + (20 - side) / 2, y: cell.midY - side / 2 - 1,

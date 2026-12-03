@@ -120,8 +120,9 @@ Feel free to submit pull requests, though we can't guarantee that we'll get to t
   <kbd>modifier</kbd> + <kbd>⌘</kbd> + 6 when ⇧ is already part of the bind shortcut). From then on
   <kbd>modifier</kbd> + 6 puts them back on the screen you're on: windows in full screen are taken
   out of it, minimized ones come back from the Dock, ones on another desktop are brought over,
-  and the window that was in front ends up in front. Places are kept as fractions of the screen,
-  so a layout fits any screen. Apps that aren't open are left out (or opened, if Preferences says
+  and the window that was in front ends up in front. A layout goes back to the screen it was
+  saved on while that screen is connected (wherever you're working); otherwise it fits itself
+  to the screen you're on. Apps that aren't open are left out (or opened, if Preferences says
   so). Pressing the save shortcut again while the windows are still as saved removes the
   layout. A number holds an app or a layout; saving one replaces the other.
   **On a letter too:** press <kbd>modifier</kbd> + <kbd>⌘</kbd> + <kbd>.</kbd>, then the letter

@@ -231,6 +231,14 @@ enum Spaces {
         return displays.first { ($0["Display Identifier"] as? String) == uuid } ?? (displays.count == 1 ? displays.first : nil)
     }
 
+    /// The window is in a space shown on some screen right now (any display): it can be
+    /// moved to another screen just by setting its position. Minimized counts as yes.
+    static func isOnAnyVisibleSpace(windowID: CGWindowID) -> Bool {
+        let connection = CGSMainConnectionID()
+        let spaces = Set(spacesFor(window: windowID, connection: connection))
+        return spaces.isEmpty || !spaces.isDisjoint(with: visibleSpaces(connection))
+    }
+
     /// The screen is showing a full-screen app's space rather than a desktop.
     static func visibleSpaceIsFullScreen(of screen: NSScreen) -> Bool {
         let connection = CGSMainConnectionID()

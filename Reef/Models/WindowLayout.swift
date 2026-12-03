@@ -27,10 +27,15 @@ struct WindowLayout: Codable, Equatable {
 
     /// Front to back, as they were on screen.
     var slots: [Slot]
+    /// The screen it was saved on (display UUID). It goes back there while that screen
+    /// is connected, wherever you're working; otherwise onto the screen you're on.
+    var screen: String? = nil
 
-    /// The same apps in the same places (within 2% of the screen), whatever the order.
+    /// The same apps in the same places (within 2% of the screen) on the same screen,
+    /// whatever the order.
     func matches(_ other: WindowLayout) -> Bool {
-        guard slots.count == other.slots.count else { return false }
+        guard slots.count == other.slots.count,
+              screen == nil || other.screen == nil || screen == other.screen else { return false }
         var remaining = other.slots
         for slot in slots {
             guard let index = remaining.firstIndex(where: { candidate in
@@ -122,7 +127,7 @@ enum WindowLayouts {
             ))
         }
         ActivityLog.log("layout captured: \(slots.map(\.bundleIdentifier))")
-        return slots.isEmpty ? nil : WindowLayout(slots: slots)
+        return slots.isEmpty ? nil : WindowLayout(slots: slots, screen: displayUUID(screen))
     }
 
     // MARK: - Restoring
@@ -154,7 +159,9 @@ enum WindowLayouts {
     /// onto a desktop, back from the Dock, over from other desktops, then into place.
     private static func restore(_ layout: WindowLayout, number: String) async {
         let started = CFAbsoluteTimeGetCurrent()
-        guard let screen = currentScreen() else { return }
+        // The screen it was saved on, if still connected; else the one you're on.
+        guard let screen = layout.screen.flatMap({ saved in NSScreen.screens.first { displayUUID($0) == saved } })
+                ?? currentScreen() else { return }
         let area = quartzRect(screen.visibleFrame)
         ActivityLog.log("layout \(number): \(layout.name) on \(screen.localizedName)")
 
@@ -220,7 +227,9 @@ enum WindowLayouts {
         // 5. Over from other desktops. No app may move a window between desktops, but a
         //    window coming back from the Dock opens on the desktop on screen; so send
         //    those there and back, together.
-        let elsewhere = items.filter { !Spaces.isOnVisibleSpace(windowID: $0.window.id, of: screen) }
+        // A window on another screen's visible desktop just moves with its position;
+        // only ones on desktops nobody is looking at need this.
+        let elsewhere = items.filter { !Spaces.isOnAnyVisibleSpace(windowID: $0.window.id) }
         if !elsewhere.isEmpty {
             ActivityLog.log("  bringing \(elsewhere.map(\.window.application.title)) over from another desktop")
             for item in elsewhere {
@@ -352,6 +361,13 @@ enum WindowLayouts {
             return screen
         }
         return screenUnderPointer()
+    }
+
+    /// A screen's lasting identity (it survives restarts and reconnecting the display).
+    static func displayUUID(_ screen: NSScreen) -> String? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)
+            .flatMap { CGDisplayCreateUUIDFromDisplayID($0.uint32Value)?.takeRetainedValue() }
+            .map { CFUUIDCreateString(nil, $0) as String }
     }
 
     /// AppKit's bottom-left screen coordinates to the top-left ones windows use.

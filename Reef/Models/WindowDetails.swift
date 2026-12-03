@@ -497,6 +497,18 @@ enum WindowDetailsDebug {
             }
             return
         }
+        if command.hasPrefix("place ") {
+            // place <bundle id> <x> <y> <w> <h>: set the app's first window frame (top-left coords).
+            let parts = command.split(separator: " ")
+            guard parts.count == 6, let app = Application(bundleIdentifier: String(parts[1])),
+                  let window = app.getWindows().first(where: { !$0.isOffscreen }),
+                  let x = Double(parts[2]), let y = Double(parts[3]), let w = Double(parts[4]), let h = Double(parts[5]) else { return }
+            var size = CGSize(width: w, height: h), origin = CGPoint(x: x, y: y)
+            AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &origin)!)
+            AXUIElementSetAttributeValue(window.element, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!)
+            ActivityLog.log("placed \(app.title) at \(Int(x)),\(Int(y)) for a test")
+            return
+        }
         if command.hasPrefix("type ") {
             // type <key code>: one plain key press, no modifiers (answers the save prompt).
             guard let code = CGKeyCode(command.dropFirst(5)) else { return }

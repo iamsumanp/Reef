@@ -66,6 +66,8 @@ struct MenuBarLabel: View {
                 withNumbers: menuBarNumbersStyle == "both" && !menuBarNumbersCompact,
                 mono: menuBarNumbersStyle == "mono",
                 layoutPanes: layouts.mapValues(\.count),
+                // Compact: the icon of the app you're in, when the count names a key for it.
+                frontAppIcon: menuBarNumbersCompact && count?.current != nil ? frontApp.bundleIdentifier : nil,
                 count: count
             )
         default:
